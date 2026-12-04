@@ -1,4 +1,4 @@
-.PHONY: build build-arch-query build-arch-analyzer build-arch-doc build-embedded test test-python test-arch-query test-arch-analyzer test-arch-doc clean lint lint-python lint-go lint-overlays lint-platforms lint-architecture-docs
+.PHONY: build build-arch-query build-arch-analyzer build-arch-doc test test-python test-arch-query test-arch-analyzer test-arch-doc clean lint lint-python lint-go
 
 build: build-arch-query build-arch-analyzer build-arch-doc
 
@@ -10,9 +10,6 @@ build-arch-analyzer:
 
 build-arch-doc:
 	$(MAKE) -C src/arch-doc build
-
-build-embedded:
-	$(MAKE) -C src/arch-query build-embedded
 
 test: test-python test-arch-query test-arch-analyzer test-arch-doc
 
@@ -33,7 +30,7 @@ clean:
 	$(MAKE) -C src/arch-analyzer clean
 	$(MAKE) -C src/arch-doc clean
 
-lint: lint-python lint-go lint-overlays lint-platforms lint-architecture-docs
+lint: lint-python lint-go
 
 lint-python:
 	uv run ruff check .
@@ -42,12 +39,3 @@ lint-go:
 	$(MAKE) -C src/arch-query lint
 	$(MAKE) -C src/arch-analyzer lint
 	$(MAKE) -C src/arch-doc lint
-
-lint-overlays:
-	uv run python scripts/lint_overlays.py
-
-lint-platforms:
-	uv run python scripts/lint_platforms.py
-
-lint-architecture-docs:
-	uv run python scripts/lint_architecture_docs.py

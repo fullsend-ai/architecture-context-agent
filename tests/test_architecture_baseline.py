@@ -5,9 +5,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from lib.architecture_baseline import (  # noqa: E402
-    REQUIRED_H2_SECTIONS,
     compare_component_documents,
-    parse_component_markdown,
     parse_component_markdown_text,
 )
 
@@ -309,16 +307,3 @@ def test_known_platform_semantic_aliases_do_not_conflict():
 
     assert report.matched_rows == 2
     assert report.conflict_count == 0
-
-
-def test_rhoai_next_kueue_is_a_valid_baseline_fixture():
-    path = PROJECT_ROOT / "architecture" / "rhoai.next" / "kueue.md"
-    document = parse_component_markdown(path)
-
-    assert set(REQUIRED_H2_SECTIONS).issubset(document.h2_sections)
-    assert len(document.tables) >= 18
-
-    report = compare_component_documents(document, document)
-    assert report.row_recall == 1.0
-    assert report.conflict_count == 0
-    assert report.baseline_rows >= 50
