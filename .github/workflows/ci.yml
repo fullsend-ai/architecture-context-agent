@@ -7,6 +7,29 @@ on:
     branches: [main]
 
 jobs:
+  no-data-paths:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Reject changes to data paths
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- architecture/ overlays/ platforms.yaml)
+          if [ -n "$changed" ]; then
+            echo "::error::PRs must not add or modify the generated data — it lives in opendatahub-io/architecture-context (ADR-0025)."
+            echo ""
+            echo "Changed files:"
+            echo "$changed"
+            exit 1
+          fi
+
   lint-python:
     runs-on: ubuntu-latest
     steps:

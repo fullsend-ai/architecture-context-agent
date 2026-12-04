@@ -31,12 +31,9 @@ Available binaries: `arch-query-linux-amd64`, `arch-query-linux-arm64`, `arch-qu
 ## Build from Source
 
 ```bash
-# From project root
-make build            # -> ./bin/arch-query (disk-only, reads ./architecture/)
-make build-embedded   # -> ./bin/arch-query (bundled, architecture data compiled in)
-
 # From src/arch-query/
 make build            # -> ../../bin/arch-query
+make build-embedded   # -> ../../bin/arch-query (bundled, architecture data compiled in)
 make test             # run tests
 make smoke            # run smoke tests against real data
 ```

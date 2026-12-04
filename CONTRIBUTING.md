@@ -28,11 +28,8 @@ Follow the format and lifecycle in [`overlays/README.md`](overlays/README.md):
 
 An overlay is deliberately temporary. Capture the lasting rationale and decision in the [architecture decision records repository](https://github.com/opendatahub-io/architecture-decision-records), then link that ADR from the overlay when appropriate. An overlay correcting generated content also records a gap for a later generation run to absorb.
 
-Validate overlay changes with:
-
-```bash
-make lint-overlays
-```
+Overlays live in the [data repository](https://github.com/opendatahub-io/architecture-context);
+overlay changes are validated by that repository's CI.
 
 ## Platform definitions
 
@@ -50,11 +47,9 @@ Use `include_components` to explicitly add a repository to the component map whe
 
 Keep exclusions as narrow as possible and explain their purpose in the pull request. They affect what the generator can inspect, so an overly broad rule can make future architecture output incomplete.
 
-Validate configuration changes with:
-
-```bash
-make lint-platforms
-```
+Validate configuration changes in the
+[data repository](https://github.com/opendatahub-io/architecture-context),
+whose CI runs the platforms.yaml linter.
 
 ## Pipeline and pull requests
 

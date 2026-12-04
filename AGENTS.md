@@ -45,7 +45,7 @@ Key rules:
 Run all checks:
 
 ```bash
-make lint          # Python + Go + overlays + platforms + architecture docs
+make lint          # Python + Go
 make test          # Go tests
 uv run pytest      # Python tests
 ```
@@ -65,4 +65,4 @@ uv run pytest      # Python tests
 | `make lint` | Run all linters |
 | `make test` | Run Go tests |
 | `make build` | Build arch-query CLI |
-| `make build-embedded` | Build arch-query with embedded data |
+| `make -C src/arch-query build-embedded` | Build arch-query with embedded data |

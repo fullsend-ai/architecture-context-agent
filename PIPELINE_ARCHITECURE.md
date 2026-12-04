@@ -424,8 +424,9 @@ rebuilt when its sources are newer than the binary.
 
 ### 5.6 Validation and quality gates
 
-- `make lint`: ruff, golangci-lint, `lint_overlays.py`, `lint_platforms.py`,
-  `lint_architecture_docs.py`.
+- `make lint`: ruff, golangci-lint. The data-side validators
+  (`lint_overlays.py`, `lint_platforms.py`, `lint_architecture_docs.py`)
+  moved to the data repository with the generated data (ADR-0025).
 - Python tests: 48 files, ~850 test functions (session log reports 899
   collected). Go tests per module.
 - Runtime gates in Phase 3: analyzer evidence validation, JSON-Schema patch
