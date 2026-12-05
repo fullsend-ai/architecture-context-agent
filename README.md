@@ -236,6 +236,41 @@ python main.py generate-diagrams --platform=rhoai --version=3.4-ea.1
 | `--force` | 3 | Delete existing architecture and regenerate |
 | `--force-regenerate` | 6 | Regenerate diagrams even if they exist |
 | `--limit` | 3, 4, 6 | Cap number of items to process |
+| `--data-path` | all | Data repository checkout holding `platforms.yaml`, `overlays/` and `architecture/` (see [Integration](#integration-with-the-data-repository)) |
+
+## Integration with the data repository
+
+The pipeline code lives here. Its inputs and outputs (`platforms.yaml`,
+`overlays/` and `architecture/`) live in the
+[data repository](https://github.com/opendatahub-io/architecture-context)
+([ADR-0025](docs/decisions/ADR-0025-data-repository-split.md),
+[ADR-0026](docs/decisions/ADR-0026-data-path-integration.md)). Run the
+pipeline from this repository, where the code, the `uv` environment and the
+Makefile live, and point it at a data checkout with `--data-path`:
+
+```bash
+git clone https://github.com/opendatahub-io/architecture-context ../architecture-context
+uv run python main.py all --data-path ../architecture-context --platform rhoai-3.7
+```
+
+Every subcommand accepts `--data-path <dir>`. When it is set:
+
+| Location | Resolves to | Override |
+|----------|-------------|----------|
+| Platform config | `<dir>/platforms.yaml` (read) | `--platforms-file` |
+| Overlays | `<dir>/overlays/` (read) | `--overlays-dir` |
+| Architecture output | `<dir>/architecture/` (written) | `--architecture-dir` |
+| Checkouts | `checkouts/` in the current directory | `--checkouts-dir` |
+| Logs | `logs/` in the current directory | `--log-dir` where supported |
+
+A location flag passed explicitly always wins over `--data-path`.
+`checkouts/` and `logs/` intentionally stay in this repository, where they
+are gitignored, so cloned sources never land in the data checkout.
+Generated `architecture/` changes are delivered back to the data repository
+as a branch and pull request from the data checkout.
+
+Without `--data-path`, every location keeps its current-directory default, so
+running from inside a data checkout still works as before.
 
 ## Build metadata extraction
 

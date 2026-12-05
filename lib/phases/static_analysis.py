@@ -457,7 +457,9 @@ async def run_static_analysis_phase(args) -> None:
         return
 
     # Apply platform overrides
-    platform_config = load_platform_config(args.platform)
+    platform_config = load_platform_config(
+        args.platform, getattr(args, "platforms_file", "platforms.yaml")
+    )
     if platform_config:
         checkouts_dir = getattr(args, "checkouts_dir", "checkouts")
         components = apply_platform_overrides(

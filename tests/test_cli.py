@@ -1,10 +1,13 @@
 import sys
+from argparse import Namespace
 from pathlib import Path
+
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from lib.cli import parse_args, resolve_script_path  # noqa: E402
+from lib.cli import apply_data_path, parse_args, resolve_script_path  # noqa: E402
 from lib.manifest_parser import (  # noqa: E402
     parse_manifests_config,
     process_manifest_script,
@@ -275,6 +278,147 @@ def test_pipeline_allows_evidence_gated_merge_opt_out(monkeypatch):
     args = parse_args()
 
     assert args.evidence_gated_merge is False
+
+
+ALL_SUBCOMMANDS = (
+    ["fetch", "--platform", "rhoai.next"],
+    ["parse-manifests", "--platform", "rhoai.next"],
+    ["discover-components", "--platform", "rhoai.next"],
+    ["static-analysis", "--platform", "rhoai.next"],
+    ["generate-architecture", "--platform", "rhoai.next"],
+    ["generate-platform-architecture"],
+    ["generate-index", "--platform", "rhoai.next"],
+    ["generate-diagrams"],
+    ["check-eligibility", "--platform", "rhoai.next"],
+    ["pipeline", "--platform", "rhoai.next", "--phase", "fetch"],
+    ["all", "--platform", "rhoai.next"],
+)
+
+
+@pytest.mark.parametrize("argv", ALL_SUBCOMMANDS, ids=lambda a: a[0])
+def test_data_path_rebases_unset_locations_on_every_subcommand(
+    monkeypatch, tmp_path: Path, argv
+):
+    monkeypatch.setattr(
+        sys, "argv", ["main.py", *argv, "--data-path", str(tmp_path)]
+    )
+
+    args = parse_args()
+
+    assert args.data_path == str(tmp_path)
+    # Every phase that loads platform configuration reads platforms_file.
+    assert args.platforms_file == str(tmp_path / "platforms.yaml")
+    if hasattr(args, "architecture_dir"):
+        assert args.architecture_dir == str(tmp_path / "architecture")
+    if hasattr(args, "overlays_dir"):
+        assert args.overlays_dir == str(tmp_path / "overlays")
+    # Checkouts intentionally stay in the runtime directory.
+    if argv[0] == "discover-components":
+        assert args.checkouts_dir is None
+    elif hasattr(args, "checkouts_dir"):
+        assert args.checkouts_dir == "checkouts"
+
+
+@pytest.mark.parametrize("argv", ALL_SUBCOMMANDS, ids=lambda a: a[0])
+def test_without_data_path_locations_keep_cwd_relative_defaults(
+    monkeypatch, argv
+):
+    monkeypatch.setattr(sys, "argv", ["main.py", *argv])
+
+    args = parse_args()
+
+    assert args.data_path is None
+    if argv[0] in {"generate-index", "pipeline"}:
+        assert args.platforms_file == "platforms.yaml"
+        assert args.overlays_dir == "overlays"
+    else:
+        assert not hasattr(args, "platforms_file")
+        assert not hasattr(args, "overlays_dir")
+    if hasattr(args, "architecture_dir"):
+        assert args.architecture_dir == "architecture"
+
+
+def test_explicit_location_flags_take_precedence_over_data_path(
+    monkeypatch, tmp_path: Path
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "main.py",
+            "pipeline",
+            "--platform",
+            "rhoai.next",
+            "--phase",
+            "generate-index",
+            "--data-path",
+            str(tmp_path),
+            "--overlays-dir",
+            "overlays",
+            "--architecture-dir",
+            "custom-arch",
+        ],
+    )
+
+    args = parse_args()
+
+    # An explicit value equal to the CWD default still counts as explicit.
+    assert args.overlays_dir == "overlays"
+    assert args.architecture_dir == "custom-arch"
+    assert args.platforms_file == str(tmp_path / "platforms.yaml")
+    assert args.checkouts_dir == "checkouts"
+
+
+def test_explicit_platforms_file_takes_precedence_over_data_path(
+    monkeypatch, tmp_path: Path
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "main.py",
+            "generate-index",
+            "--platform",
+            "rhoai.next",
+            "--data-path",
+            str(tmp_path),
+            "--platforms-file",
+            "other/platforms.yaml",
+        ],
+    )
+
+    args = parse_args()
+
+    assert args.platforms_file == "other/platforms.yaml"
+    assert args.overlays_dir == str(tmp_path / "overlays")
+    assert args.architecture_dir == str(tmp_path / "architecture")
+
+
+def test_all_accepts_architecture_dir(monkeypatch):
+    monkeypatch.setattr(
+        sys, "argv", ["main.py", "all", "--architecture-dir", "custom-arch"]
+    )
+
+    args = parse_args()
+
+    assert args.architecture_dir == "custom-arch"
+
+
+def test_data_path_must_be_an_existing_directory(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["main.py", "generate-diagrams", "--data-path", str(tmp_path / "missing")],
+    )
+
+    with pytest.raises(SystemExit):
+        parse_args()
+
+
+def test_apply_data_path_tolerates_namespaces_without_location_args():
+    args = apply_data_path(Namespace(command="fetch", data_path=None))
+
+    assert vars(args) == {"command": "fetch", "data_path": None}
 
 
 def test_parse_manifests_config_extracts_components(tmp_path: Path):

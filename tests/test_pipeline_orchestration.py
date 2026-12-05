@@ -205,3 +205,198 @@ def test_all_places_index_after_platform_and_before_diagrams(monkeypatch):
         "index",
         "diagrams",
     ]
+
+
+def _all_args(**overrides):
+    values = dict(
+        platform="rhoai.next",
+        org=None,
+        suffix=None,
+        branch=None,
+        version=None,
+        clean=False,
+        force=False,
+        harness="claude",
+        model=None,
+        pull=False,
+        strace=False,
+        max_concurrent=1,
+        evidence_gated_merge=True,
+        tier="all",
+        no_diagrams=False,
+        export_png=False,
+    )
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def _record_all_phases(monkeypatch):
+    received = {}
+    config_paths = []
+
+    def fake_load_platform_config(platform, config_path="platforms.yaml"):
+        config_paths.append(config_path)
+        return {"orgs": []}
+
+    def fake(name):
+        async def run(phase_args):
+            received[name] = phase_args
+
+        return run
+
+    monkeypatch.setattr(
+        orchestration, "load_platform_config", fake_load_platform_config
+    )
+    for attr, name in (
+        ("run_fetch_phase", "fetch"),
+        ("run_manifest_phase", "manifests"),
+        ("run_discover_components_phase", "discover"),
+        ("run_static_analysis_phase", "static-analysis"),
+        ("run_generate_architecture_phase", "architecture"),
+        ("run_generate_platform_architecture_phase", "platform"),
+        ("run_generate_index_phase", "index"),
+        ("run_generate_diagrams_phase", "diagrams"),
+    ):
+        monkeypatch.setattr(orchestration, attr, fake(name))
+    return received, config_paths
+
+
+def test_all_routes_architecture_dir_and_data_files_to_every_phase(
+    monkeypatch, tmp_path
+):
+    received, config_paths = _record_all_phases(monkeypatch)
+    arch = str(tmp_path / "custom-arch")
+    platforms = str(tmp_path / "platforms.yaml")
+    overlays = str(tmp_path / "overlays")
+    args = _all_args(
+        architecture_dir=arch,
+        platforms_file=platforms,
+        overlays_dir=overlays,
+    )
+
+    asyncio.run(orchestration.run_all_phases(args))
+
+    assert config_paths == [platforms]
+    for name in (
+        "discover",
+        "static-analysis",
+        "architecture",
+        "platform",
+        "index",
+        "diagrams",
+    ):
+        assert received[name].architecture_dir == arch, name
+    for name in (
+        "fetch",
+        "discover",
+        "static-analysis",
+        "architecture",
+        "platform",
+        "index",
+    ):
+        assert received[name].platforms_file == platforms, name
+    assert received["index"].overlays_dir == overlays
+    # Checkouts stay in the runtime directory.
+    assert received["fetch"].checkouts_dir == "checkouts"
+    assert received["manifests"].checkouts_dir == "checkouts"
+
+
+def test_all_defaults_to_cwd_relative_locations(monkeypatch):
+    received, config_paths = _record_all_phases(monkeypatch)
+
+    asyncio.run(orchestration.run_all_phases(_all_args()))
+
+    assert config_paths == ["platforms.yaml"]
+    assert received["architecture"].architecture_dir == "architecture"
+    assert received["diagrams"].architecture_dir == "architecture"
+    assert received["index"].platforms_file == "platforms.yaml"
+    assert received["index"].overlays_dir == "overlays"
+
+
+def test_all_clean_step_uses_architecture_dir(monkeypatch, tmp_path):
+    _record_all_phases(monkeypatch)
+    arch = tmp_path / "custom-arch"
+    platform_dir = arch / "rhoai.next"
+    platform_dir.mkdir(parents=True)
+    (platform_dir / "README.md").write_text("keep\n")
+    (platform_dir / "component.md").write_text("generated\n")
+    (platform_dir / "diagrams").mkdir()
+    other = arch / "odh"
+    other.mkdir()
+    (other / "component.md").write_text("other platform\n")
+
+    asyncio.run(
+        orchestration.run_all_phases(
+            _all_args(clean=True, architecture_dir=str(arch))
+        )
+    )
+
+    assert sorted(p.name for p in platform_dir.iterdir()) == ["README.md"]
+    assert (other / "component.md").exists()
+
+
+def test_pipeline_routes_platforms_file_to_config_loading_phases():
+    args = SimpleNamespace(
+        platform="rhoai.next",
+        architecture_dir="data/architecture",
+        checkouts_dir="checkouts",
+        platforms_file="data/platforms.yaml",
+        overlays_dir="data/overlays",
+        max_concurrent=1,
+        force=False,
+        model=None,
+        harness="claude",
+        strace=False,
+        log_dir="logs/test",
+    )
+
+    for phase in (
+        "fetch",
+        "discover-components",
+        "static-analysis",
+        "generate-architecture",
+        "generate-platform-architecture",
+        "generate-index",
+    ):
+        phase_args = orchestration._pipeline_phase_args(args, phase, None)
+        assert phase_args.platforms_file == "data/platforms.yaml", phase
+    index_args = orchestration._pipeline_phase_args(args, "generate-index", None)
+    assert index_args.architecture_dir == "data/architecture"
+    assert index_args.overlays_dir == "data/overlays"
+
+
+def test_fetch_phase_forwards_platforms_file(monkeypatch):
+    from lib.phases import fetch as fetch_phase
+
+    received = {}
+
+    async def fake_fetch_repositories(**kwargs):
+        received.update(kwargs)
+
+    monkeypatch.setattr(fetch_phase, "fetch_repositories", fake_fetch_repositories)
+
+    asyncio.run(
+        fetch_phase.run_fetch_phase(
+            SimpleNamespace(
+                platform="rhoai.next",
+                checkouts_dir="checkouts",
+                platforms_file="data/platforms.yaml",
+            )
+        )
+    )
+
+    assert received["platforms_file"] == "data/platforms.yaml"
+    assert received["checkouts_dir"] == "checkouts"
+
+
+def test_platform_version_resolution_reads_routed_platforms_file(tmp_path):
+    from lib.phases.platform import _resolve_version
+
+    platforms = tmp_path / "platforms.yaml"
+    platforms.write_text("rhoai-9.9:\n  version: '9.9-routed'\n")
+
+    args = SimpleNamespace(
+        platform="rhoai-9.9", version=None, platforms_file=str(platforms)
+    )
+
+    assert _resolve_version("rhoai-9.9", args) == "9.9-routed"

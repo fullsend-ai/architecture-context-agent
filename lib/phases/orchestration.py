@@ -29,6 +29,7 @@ def _clean_generated_outputs(
     platform: str,
     platform_config: dict,
     suffix: str,
+    architecture_dir: str = "architecture",
 ) -> None:
     """Delete all generated artifacts so phases rebuild from scratch."""
     print("\n" + "=" * 60)
@@ -36,7 +37,7 @@ def _clean_generated_outputs(
     print("=" * 60 + "\n")
 
     # Clean architecture directory for this platform
-    arch_base = Path("architecture")
+    arch_base = Path(architecture_dir)
     arch_cleaned = 0
     for arch_dir in arch_base.iterdir():
         if not arch_dir.is_dir() or arch_dir.is_symlink():
@@ -54,14 +55,18 @@ def _clean_generated_outputs(
             else:
                 item.unlink()
             arch_cleaned += 1
-    print(f"  Cleaned {arch_cleaned} file(s) from architecture/")
+    print(f"  Cleaned {arch_cleaned} file(s) from {arch_base}/")
     print()
 
 
 async def run_all_phases(args) -> None:
     """Run all phases in sequence."""
+    architecture_dir = getattr(args, "architecture_dir", "architecture")
+    platforms_file = getattr(args, "platforms_file", "platforms.yaml")
+    overlays_dir = getattr(args, "overlays_dir", "overlays")
+
     # Load platform config for org/suffix/branch defaults
-    platform_config = load_platform_config(args.platform)
+    platform_config = load_platform_config(args.platform, platforms_file)
 
     # Auto-detect org if not provided
     org = args.org
@@ -100,7 +105,9 @@ async def run_all_phases(args) -> None:
     force = getattr(args, 'force', False) or clean
 
     if clean:
-        _clean_generated_outputs(args.platform, platform_config, suffix)
+        _clean_generated_outputs(
+            args.platform, platform_config, suffix, architecture_dir
+        )
 
     print("\n" + "=" * 80)
     print("RUNNING ALL PHASES")
@@ -128,6 +135,7 @@ async def run_all_phases(args) -> None:
         suffix=suffix,
         exclude=None,
         pull=getattr(args, 'pull', False),
+        platforms_file=platforms_file,
     )
     await run_fetch_phase(fetch_args)
 
@@ -149,24 +157,26 @@ async def run_all_phases(args) -> None:
     discover_args = Namespace(
         platform=args.platform,
         checkouts_dir=None,
-        architecture_dir="architecture",
+        architecture_dir=architecture_dir,
         entry_repo=None,
         exclude=None,
         model=getattr(args, 'model', 'opus'),
         harness=harness,
         force=force,
         strace=strace,
+        platforms_file=platforms_file,
     )
     await run_discover_components_phase(discover_args)
 
     # Phase 2c: Static analysis (arch-analyzer)
     static_analysis_args = Namespace(
         platform=args.platform,
-        architecture_dir="architecture",
+        architecture_dir=architecture_dir,
         max_concurrent=10,
         component=None,
         force=force,
         skip_schemas=False,
+        platforms_file=platforms_file,
     )
     await run_static_analysis_phase(static_analysis_args)
 
@@ -174,7 +184,7 @@ async def run_all_phases(args) -> None:
     max_concurrent = getattr(args, 'max_concurrent', 5)
     generate_arch_args = Namespace(
         platform=args.platform,
-        architecture_dir="architecture",
+        architecture_dir=architecture_dir,
         max_concurrent=max_concurrent,
         limit=None,
         component=None,
@@ -193,7 +203,7 @@ async def run_all_phases(args) -> None:
         ),
         structured_repairs=getattr(args, "structured_repairs", 1),
         structured_refresh=getattr(args, "structured_refresh", False),
-        platforms_file=getattr(args, "platforms_file", "platforms.yaml"),
+        platforms_file=platforms_file,
         max_budget_usd=None,
     )
     await run_generate_architecture_phase(generate_arch_args)
@@ -201,7 +211,7 @@ async def run_all_phases(args) -> None:
     # Phase 4: Generate platform-level architecture
     # Use target_version to filter to specific version if branch was provided
     platform_arch_args = Namespace(
-        architecture_dir="architecture",
+        architecture_dir=architecture_dir,
         platform=args.platform,
         version=target_version,
         max_concurrent=max_concurrent,
@@ -210,15 +220,16 @@ async def run_all_phases(args) -> None:
         model=getattr(args, 'model', 'opus'),
         harness=harness,
         strace=strace,
+        platforms_file=platforms_file,
     )
     await run_generate_platform_architecture_phase(platform_arch_args)
 
     # Phase 5: Generate deterministic version index
     index_args = Namespace(
-        architecture_dir="architecture",
+        architecture_dir=architecture_dir,
         platform=args.platform,
-        platforms_file="platforms.yaml",
-        overlays_dir="overlays",
+        platforms_file=platforms_file,
+        overlays_dir=overlays_dir,
     )
     await run_generate_index_phase(index_args)
 
@@ -227,7 +238,7 @@ async def run_all_phases(args) -> None:
         print("\nSkipping Phase 6 (diagram generation) — --no-diagrams\n")
     else:
         diagrams_args = Namespace(
-            architecture_dir="architecture",
+            architecture_dir=architecture_dir,
             platform=args.platform,
             version=target_version,
             max_concurrent=max_concurrent,
@@ -245,13 +256,14 @@ async def run_all_phases(args) -> None:
     print("ALL PHASES COMPLETED SUCCESSFULLY!")
     print("=" * 80)
     print("\nResults:")
-    print(f"  - Component architectures: architecture/{args.platform}/*.md")
-    print(f"  - Analyzer artifacts: architecture/{args.platform}/*/.analyzer/")
-    print(f"  - Platform documents: architecture/{args.platform}/PLATFORM.md")
-    print(f"  - Version index: architecture/{args.platform}/INDEX.md")
+    output_dir = f"{architecture_dir}/{args.platform}"
+    print(f"  - Component architectures: {output_dir}/*.md")
+    print(f"  - Analyzer artifacts: {output_dir}/*/.analyzer/")
+    print(f"  - Platform documents: {output_dir}/PLATFORM.md")
+    print(f"  - Version index: {output_dir}/INDEX.md")
     print(
-        f"  - Diagrams: architecture/{args.platform}/diagrams/ and "
-        f"architecture/{args.platform}/*/diagrams/"
+        f"  - Diagrams: {output_dir}/diagrams/ and "
+        f"{output_dir}/*/diagrams/"
     )
     print("=" * 80 + "\n")
 
@@ -338,6 +350,7 @@ def _pipeline_phase_args(args, phase: str, component: str | None):
         "model": getattr(args, "model", None),
         "harness": getattr(args, "harness", "claude"),
         "strace": getattr(args, "strace", False),
+        "platforms_file": getattr(args, "platforms_file", "platforms.yaml"),
     }
     if phase == "fetch":
         return Namespace(
@@ -348,6 +361,7 @@ def _pipeline_phase_args(args, phase: str, component: str | None):
             suffix=getattr(args, "suffix", None),
             exclude=None,
             pull=getattr(args, "pull", False),
+            platforms_file=common["platforms_file"],
         )
     if phase == "parse-manifests":
         return Namespace(
@@ -397,7 +411,6 @@ def _pipeline_phase_args(args, phase: str, component: str | None):
             ),
             structured_repairs=getattr(args, "structured_repairs", 1),
             structured_refresh=getattr(args, "structured_refresh", False),
-            platforms_file=getattr(args, "platforms_file", "platforms.yaml"),
             max_budget_usd=None,
         )
     if phase == "generate-platform-architecture":
@@ -410,7 +423,7 @@ def _pipeline_phase_args(args, phase: str, component: str | None):
         return Namespace(
             architecture_dir=common["architecture_dir"],
             platform=args.platform,
-            platforms_file=getattr(args, "platforms_file", "platforms.yaml"),
+            platforms_file=common["platforms_file"],
             overlays_dir=getattr(args, "overlays_dir", "overlays"),
         )
     if phase == "generate-diagrams":
