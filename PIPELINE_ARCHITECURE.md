@@ -566,8 +566,11 @@ symlinks maintained outside the pipeline.
    `arch-query` handles both, but Phase 3 routing only looks at
    `.analyzer/`, so regenerating an old version without re-running Phase 2c
    silently takes the `legacy` route.
-10. **The `checkouts` path is hardcoded in `all`** even though every
-    individual subcommand accepts `--checkouts-dir`. `all` now accepts
+10. **The `checkouts` path is hardcoded in `all`** even though some
+    individual subcommands (`fetch`, `parse-manifests`,
+    `discover-components`, `pipeline`) accept `--checkouts-dir`.
+    `--platforms-file` and `--overlays-dir` exist only on `generate-index`,
+    `pipeline` and `all`. `all` now accepts
     `--architecture-dir` (and `--data-path`), so only `checkouts` remains
     hardcoded.
 

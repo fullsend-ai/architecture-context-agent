@@ -157,7 +157,9 @@ async def run_webhook_inventory_phase(args) -> None:
     components = read_component_map(args.platform, architecture_dir=architecture_dir)
     component_repos = {}
     if components:
-        platform_config = load_platform_config(args.platform)
+        platform_config = load_platform_config(
+            args.platform, getattr(args, "platforms_file", "platforms.yaml")
+        )
         if platform_config:
             from lib.component_discovery import apply_platform_overrides
             components = apply_platform_overrides(

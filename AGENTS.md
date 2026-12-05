@@ -52,11 +52,11 @@ uv run pytest      # Python tests
 
 ## Repository Conventions
 
-- **architecture/** — generated output, organized by platform and version. Do not hand-edit.
-- **overlays/** — manually authored architecture updates between regeneration cycles. See AGENT_USAGE.md for format.
+- **architecture/** — data-checkout location (see Integration): generated output, organized by platform and version. Do not hand-edit.
+- **overlays/** — data-checkout location: manually authored architecture updates between regeneration cycles. See AGENT_USAGE.md for format.
 - **checkouts/** — gitignored, exists only during pipeline runs.
 - **scripts/** — pipeline helper scripts and linters.
-- **platforms.yaml** — platform/version configuration for the pipeline.
+- **platforms.yaml** — data-checkout location: platform/version configuration for the pipeline.
 
 ## Integration
 

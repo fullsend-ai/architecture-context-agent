@@ -213,6 +213,45 @@ def apply_data_path(args):
     return args
 
 
+def unset_data_locations(args):
+    """Return the data-location dests the user did not set explicitly."""
+    return {
+        dest
+        for dest, _ in DATA_PATH_LOCATIONS
+        if getattr(args, dest, None) is None
+    }
+
+
+def missing_data_locations(args, unset):
+    """Describe rebased inputs that do not exist under ``--data-path``.
+
+    Only locations that ``apply_data_path`` derived from ``--data-path`` are
+    checked (``unset``); explicit flags are the user's responsibility. The
+    architecture directory is output and may legitimately not exist yet.
+    Without this check a wrong ``--data-path`` silently yields empty
+    overlays and platform configuration.
+    """
+    data_path = getattr(args, "data_path", None)
+    if data_path is None:
+        return []
+    problems = []
+    platforms_file = getattr(args, "platforms_file", None)
+    if "platforms_file" in unset and platforms_file:
+        if not Path(platforms_file).is_file():
+            problems.append(
+                f"--data-path {data_path!r} has no platforms.yaml "
+                f"(expected {platforms_file!r})"
+            )
+    overlays_dir = getattr(args, "overlays_dir", None)
+    if "overlays_dir" in unset and overlays_dir:
+        if not Path(overlays_dir).is_dir():
+            problems.append(
+                f"--data-path {data_path!r} has no overlays/ directory "
+                f"(expected {overlays_dir!r})"
+            )
+    return problems
+
+
 def parse_args():
     """Parse command line arguments with subcommands for each phase."""
     parser = argparse.ArgumentParser(
@@ -907,6 +946,13 @@ def parse_args():
 
     args = parser.parse_args()
     data_path = getattr(args, "data_path", None)
-    if data_path is not None and not Path(data_path).is_dir():
-        parser.error(f"--data-path {data_path!r} is not a directory")
-    return apply_data_path(args)
+    if data_path is not None:
+        if not data_path.strip():
+            parser.error("--data-path must not be empty")
+        if not Path(data_path).is_dir():
+            parser.error(f"--data-path {data_path!r} is not a directory")
+    unset = unset_data_locations(args)
+    apply_data_path(args)
+    for problem in missing_data_locations(args, unset):
+        parser.error(problem)
+    return args

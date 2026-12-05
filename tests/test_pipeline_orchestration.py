@@ -400,3 +400,87 @@ def test_platform_version_resolution_reads_routed_platforms_file(tmp_path):
     )
 
     assert _resolve_version("rhoai-9.9", args) == "9.9-routed"
+
+
+def _data_checkout(tmp_path):
+    data = tmp_path / "data"
+    (data / "overlays").mkdir(parents=True)
+    (data / "platforms.yaml").write_text("{}\n")
+    return data
+
+
+def test_all_cli_data_path_reaches_index_phase_without_cwd_artifacts(
+    monkeypatch, tmp_path
+):
+    from lib.cli import parse_args
+
+    data = _data_checkout(tmp_path)
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    received, config_paths = _record_all_phases(monkeypatch)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["main.py", "all", "--data-path", str(data), "--platform", "rhoai.next"],
+    )
+
+    asyncio.run(orchestration.run_all_phases(parse_args()))
+
+    assert config_paths == [str(data / "platforms.yaml")]
+    assert received["index"].overlays_dir == str(data / "overlays")
+    assert received["index"].platforms_file == str(data / "platforms.yaml")
+    assert received["index"].architecture_dir == str(data / "architecture")
+    assert not (cwd / "architecture").exists()
+
+
+def test_pipeline_cli_data_path_reaches_index_phase_without_cwd_artifacts(
+    monkeypatch, tmp_path
+):
+    from lib.cli import parse_args
+
+    data = _data_checkout(tmp_path)
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    received = {}
+
+    async def fake_run_pipeline_phase(phase, phase_args):
+        received[phase] = phase_args
+
+    monkeypatch.setattr(orchestration, "_run_pipeline_phase", fake_run_pipeline_phase)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "main.py",
+            "pipeline",
+            "--data-path",
+            str(data),
+            "--platform",
+            "rhoai.next",
+            "--phase",
+            "generate-index",
+        ],
+    )
+
+    asyncio.run(orchestration.run_pipeline_phases(parse_args()))
+
+    index_args = received["generate-index"]
+    assert index_args.overlays_dir == str(data / "overlays")
+    assert index_args.platforms_file == str(data / "platforms.yaml")
+    assert index_args.architecture_dir == str(data / "architecture")
+    assert not (cwd / "architecture").exists()
+
+
+def test_clean_tolerates_missing_architecture_root(monkeypatch, tmp_path):
+    _record_all_phases(monkeypatch)
+    missing = tmp_path / "no-architecture-yet"
+
+    asyncio.run(
+        orchestration.run_all_phases(
+            _all_args(clean=True, architecture_dir=str(missing))
+        )
+    )
+
+    assert not missing.exists()

@@ -257,13 +257,24 @@ Every subcommand accepts `--data-path <dir>`. When it is set:
 
 | Location | Resolves to | Override |
 |----------|-------------|----------|
-| Platform config | `<dir>/platforms.yaml` (read) | `--platforms-file` |
-| Overlays | `<dir>/overlays/` (read) | `--overlays-dir` |
+| Platform config | `<dir>/platforms.yaml` (read) | `--platforms-file` (`generate-index`, `pipeline`, `all` only) |
+| Overlays | `<dir>/overlays/` (read) | `--overlays-dir` (`generate-index`, `pipeline`, `all` only) |
 | Architecture output | `<dir>/architecture/` (written) | `--architecture-dir` |
-| Checkouts | `checkouts/` in the current directory | `--checkouts-dir` |
+| Checkouts | `checkouts/` in the current directory | `--checkouts-dir` (some subcommands only) |
 | Logs | `logs/` in the current directory | `--log-dir` where supported |
 
-A location flag passed explicitly always wins over `--data-path`.
+`--platforms-file` and `--overlays-dir` exist only on `generate-index`,
+`pipeline` and `all`; `--checkouts-dir` exists only on `fetch`,
+`parse-manifests`, `discover-components` and `pipeline`. The other
+subcommands read these locations through `--data-path` alone.
+
+A location flag passed explicitly always wins over `--data-path`. An empty
+`--data-path`, or a data checkout missing `platforms.yaml` or `overlays/`
+(when not overridden by their flags), is rejected up front.
+
+`component-map.json` stores absolute checkout paths, so the first run after
+migrating to the split layout needs `--force` to rediscover components.
+
 `checkouts/` and `logs/` intentionally stay in this repository, where they
 are gitignored, so cloned sources never land in the data checkout.
 Generated `architecture/` changes are delivered back to the data repository

@@ -38,6 +38,10 @@ def _clean_generated_outputs(
 
     # Clean architecture directory for this platform
     arch_base = Path(architecture_dir)
+    if not arch_base.is_dir():
+        print(f"  {arch_base}/ does not exist; nothing to clean")
+        print()
+        return
     arch_cleaned = 0
     for arch_dir in arch_base.iterdir():
         if not arch_dir.is_dir() or arch_dir.is_symlink():
