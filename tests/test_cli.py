@@ -328,7 +328,7 @@ def test_without_data_path_locations_keep_cwd_relative_defaults(
     args = parse_args()
 
     assert args.data_path is None
-    if argv[0] in {"generate-index", "pipeline"}:
+    if argv[0] in {"generate-index", "pipeline", "all"}:
         assert args.platforms_file == "platforms.yaml"
         assert args.overlays_dir == "overlays"
     else:
@@ -391,6 +391,43 @@ def test_explicit_platforms_file_takes_precedence_over_data_path(
 
     assert args.platforms_file == "other/platforms.yaml"
     assert args.overlays_dir == str(tmp_path / "overlays")
+    assert args.architecture_dir == str(tmp_path / "architecture")
+
+
+def test_all_data_path_rebases_overlays_and_platforms(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(
+        sys, "argv", ["main.py", "all", "--data-path", str(tmp_path)]
+    )
+
+    args = parse_args()
+
+    assert args.overlays_dir == str(tmp_path / "overlays")
+    assert args.platforms_file == str(tmp_path / "platforms.yaml")
+    assert args.architecture_dir == str(tmp_path / "architecture")
+
+
+def test_all_explicit_overlays_and_platforms_flags_win_over_data_path(
+    monkeypatch, tmp_path: Path
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "main.py",
+            "all",
+            "--data-path",
+            str(tmp_path),
+            "--overlays-dir",
+            "custom-overlays",
+            "--platforms-file",
+            "custom/platforms.yaml",
+        ],
+    )
+
+    args = parse_args()
+
+    assert args.overlays_dir == "custom-overlays"
+    assert args.platforms_file == "custom/platforms.yaml"
     assert args.architecture_dir == str(tmp_path / "architecture")
 
 

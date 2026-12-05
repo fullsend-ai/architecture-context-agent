@@ -877,6 +877,16 @@ def parse_args():
         default=None,
         help="Base architecture directory (default: architecture)"
     )
+    all_parser.add_argument(
+        "--platforms-file",
+        default=None,
+        help="Platform configuration file (default: platforms.yaml)",
+    )
+    all_parser.add_argument(
+        "--overlays-dir",
+        default=None,
+        help="Overlay metadata directory used by generate-index (default: overlays)",
+    )
     _add_strace_flag(all_parser)
 
     _add_simple_generation_flag(parser)
