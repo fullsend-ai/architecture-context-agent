@@ -28,7 +28,9 @@ async def run_check_eligibility(args) -> None:
         print(f"Expected: {architecture_dir}/{args.platform}/component-map.json")
         return
 
-    platform_config = load_platform_config(args.platform)
+    platform_config = load_platform_config(
+        args.platform, getattr(args, "platforms_file", "platforms.yaml")
+    )
     if platform_config:
         components = apply_platform_overrides(
             components,

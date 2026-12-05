@@ -52,11 +52,15 @@ uv run pytest      # Python tests
 
 ## Repository Conventions
 
-- **architecture/** — generated output, organized by platform and version. Do not hand-edit.
-- **overlays/** — manually authored architecture updates between regeneration cycles. See AGENT_USAGE.md for format.
+- **architecture/** — data-checkout location (see Integration): generated output, organized by platform and version. Do not hand-edit.
+- **overlays/** — data-checkout location: manually authored architecture updates between regeneration cycles. See AGENT_USAGE.md for format.
 - **checkouts/** — gitignored, exists only during pipeline runs.
 - **scripts/** — pipeline helper scripts and linters.
-- **platforms.yaml** — platform/version configuration for the pipeline.
+- **platforms.yaml** — data-checkout location: platform/version configuration for the pipeline.
+
+## Integration
+
+The pipeline's data (`platforms.yaml`, `overlays/` and `architecture/`) lives in the [data repository](https://github.com/opendatahub-io/architecture-context). Run `main.py` from this repository and pass `--data-path <data-checkout>` to any subcommand. Inputs are read from the data checkout and `architecture/` output is written there. `checkouts/` and `logs/` stay in this repository, where they are gitignored. Explicit `--platforms-file`, `--overlays-dir` and `--architecture-dir` flags take precedence. See the README's "Integration with the data repository" section and [ADR-0026](docs/decisions/ADR-0026-data-path-integration.md).
 
 ## Key Make Targets
 

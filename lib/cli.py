@@ -1,6 +1,16 @@
 """Command-line argument parsing for the architecture tool."""
 
 import argparse
+from pathlib import Path
+
+# Data-repository locations anchored by --data-path, each paired with the
+# CWD-relative default used when neither --data-path nor its own flag is set.
+# Checkouts are deliberately absent: they stay in the runtime directory.
+DATA_PATH_LOCATIONS = (
+    ("platforms_file", "platforms.yaml"),
+    ("overlays_dir", "overlays"),
+    ("architecture_dir", "architecture"),
+)
 
 SUPPORTED_DISTRIBUTIONS = frozenset({"both", "odh", "rhoai"})
 PIPELINE_PHASES = (
@@ -182,6 +192,66 @@ def _add_structured_synthesis_options(parser):
     )
 
 
+def apply_data_path(args):
+    """Resolve data-location args, rebasing unset ones onto ``--data-path``.
+
+    A flag the user passed explicitly always wins. Without ``--data-path``,
+    unset locations fall back to their CWD-relative defaults, so behavior is
+    unchanged. ``platforms_file`` is attached even for subcommands without a
+    ``--platforms-file`` flag, because the phases that load platform
+    configuration read it via ``getattr``.
+    """
+    data_path = getattr(args, "data_path", None)
+    for dest, default in DATA_PATH_LOCATIONS:
+        if getattr(args, dest, None) is not None:
+            continue
+        if data_path is not None:
+            if hasattr(args, dest) or dest == "platforms_file":
+                setattr(args, dest, str(Path(data_path) / default))
+        elif hasattr(args, dest):
+            setattr(args, dest, default)
+    return args
+
+
+def unset_data_locations(args):
+    """Return the data-location dests the user did not set explicitly."""
+    return {
+        dest
+        for dest, _ in DATA_PATH_LOCATIONS
+        if getattr(args, dest, None) is None
+    }
+
+
+def missing_data_locations(args, unset):
+    """Describe rebased inputs that do not exist under ``--data-path``.
+
+    Only locations that ``apply_data_path`` derived from ``--data-path`` are
+    checked (``unset``); explicit flags are the user's responsibility. The
+    architecture directory is output and may legitimately not exist yet.
+    Without this check a wrong ``--data-path`` silently yields empty
+    overlays and platform configuration.
+    """
+    data_path = getattr(args, "data_path", None)
+    if data_path is None:
+        return []
+    problems = []
+    platforms_file = getattr(args, "platforms_file", None)
+    if "platforms_file" in unset and platforms_file:
+        if not Path(platforms_file).is_file():
+            problems.append(
+                f"--data-path {data_path!r} has no platforms.yaml "
+                f"(expected {platforms_file!r})"
+            )
+    overlays_dir = getattr(args, "overlays_dir", None)
+    if "overlays_dir" in unset and overlays_dir:
+        if not Path(overlays_dir).is_dir():
+            problems.append(
+                f"--data-path {data_path!r} has no overlays/ directory "
+                f"(expected {overlays_dir!r})"
+            )
+    return problems
+
+
 def parse_args():
     """Parse command line arguments with subcommands for each phase."""
     parser = argparse.ArgumentParser(
@@ -327,7 +397,7 @@ def parse_args():
     )
     discover_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help="Output directory for component-map.json (default: architecture)"
     )
     discover_parser.add_argument(
@@ -358,7 +428,7 @@ def parse_args():
     )
     static_analysis_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help="Base architecture directory (default: architecture)"
     )
     static_analysis_parser.add_argument(
@@ -399,7 +469,7 @@ def parse_args():
     )
     generate_arch_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help=(
             "Base architecture directory containing"
             " component-map.json files"
@@ -479,7 +549,7 @@ def parse_args():
     )
     platform_arch_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help="Base architecture directory (default: architecture)"
     )
     platform_arch_parser.add_argument(
@@ -517,7 +587,7 @@ def parse_args():
     )
     index_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help="Base architecture directory (default: architecture)",
     )
     index_parser.add_argument(
@@ -527,12 +597,12 @@ def parse_args():
     )
     index_parser.add_argument(
         "--platforms-file",
-        default="platforms.yaml",
+        default=None,
         help="Optional version-scoped integration configuration",
     )
     index_parser.add_argument(
         "--overlays-dir",
-        default="overlays",
+        default=None,
         help="Directory containing human-authored overlay metadata",
     )
 
@@ -543,7 +613,7 @@ def parse_args():
     )
     diagrams_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help="Base architecture directory (default: architecture)"
     )
     diagrams_parser.add_argument(
@@ -606,7 +676,7 @@ def parse_args():
     )
     eligibility_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help="Base architecture directory (default: architecture)"
     )
     eligibility_parser.add_argument(
@@ -649,17 +719,17 @@ def parse_args():
     )
     pipeline_parser.add_argument(
         "--architecture-dir",
-        default="architecture",
+        default=None,
         help="Base architecture directory (default: architecture)"
     )
     pipeline_parser.add_argument(
         "--platforms-file",
-        default="platforms.yaml",
+        default=None,
         help="Platform configuration used by generate-index",
     )
     pipeline_parser.add_argument(
         "--overlays-dir",
-        default="overlays",
+        default=None,
         help="Overlay metadata directory used by generate-index",
     )
     pipeline_parser.add_argument(
@@ -841,10 +911,48 @@ def parse_args():
             "--no-evidence-gated-merge for legacy generation)"
         ),
     )
+    all_parser.add_argument(
+        "--architecture-dir",
+        default=None,
+        help="Base architecture directory (default: architecture)"
+    )
+    all_parser.add_argument(
+        "--platforms-file",
+        default=None,
+        help="Platform configuration file (default: platforms.yaml)",
+    )
+    all_parser.add_argument(
+        "--overlays-dir",
+        default=None,
+        help="Overlay metadata directory used by generate-index (default: overlays)",
+    )
     _add_strace_flag(all_parser)
 
     _add_simple_generation_flag(parser)
     _add_simple_generation_flag(all_parser)
     _add_simple_generation_flag(pipeline_parser)
 
-    return parser.parse_args()
+    for subparser in subparsers.choices.values():
+        subparser.add_argument(
+            "--data-path",
+            default=None,
+            help=(
+                "Data repository checkout that anchors platforms.yaml, "
+                "overlays/ and architecture/ unless their own flags are set "
+                "(default: unset; locations are relative to the current "
+                "directory)"
+            ),
+        )
+
+    args = parser.parse_args()
+    data_path = getattr(args, "data_path", None)
+    if data_path is not None:
+        if not data_path.strip():
+            parser.error("--data-path must not be empty")
+        if not Path(data_path).is_dir():
+            parser.error(f"--data-path {data_path!r} is not a directory")
+    unset = unset_data_locations(args)
+    apply_data_path(args)
+    for problem in missing_data_locations(args, unset):
+        parser.error(problem)
+    return args

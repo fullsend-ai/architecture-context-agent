@@ -794,6 +794,7 @@ async def fetch_repositories(
     exclude: str = None,
     platform: str = None,
     pull: bool = False,
+    platforms_file: str = "platforms.yaml",
 ) -> None:
     """
     Clone repositories using gh-org-clone.
@@ -810,6 +811,7 @@ async def fetch_repositories(
         exclude: Comma-separated glob patterns to exclude repos
         platform: Platform name to load config from platforms.yaml
         pull: If True, pull latest changes in existing repos
+        platforms_file: Path to the platforms.yaml file used with platform
     """
     global _log_file
     checkouts_path = Path(checkouts_dir).absolute()
@@ -833,7 +835,7 @@ async def fetch_repositories(
         gh_org_clone_cmd = await _ensure_gh_org_clone()
 
         if platform:
-            config = load_platform_config(platform)
+            config = load_platform_config(platform, platforms_file)
 
             # Branch precedence: CLI --branch > config branch
             if not branch:

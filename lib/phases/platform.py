@@ -30,7 +30,9 @@ def _resolve_version(dir_name: str, args) -> str:
 
     # Try platforms.yaml for optional version or branch fields
     try:
-        config = load_platform_config(platform_key)
+        config = load_platform_config(
+            platform_key, getattr(args, "platforms_file", "platforms.yaml")
+        )
         if config.get("version"):
             return config["version"]
         branch = config.get("branch", "")

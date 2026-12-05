@@ -357,7 +357,9 @@ async def run_discover_components_phase(args) -> None:
     force = getattr(args, 'force', False)
 
     try:
-        platform_policy_config = load_platform_config(args.platform)
+        platform_policy_config = load_platform_config(
+            args.platform, getattr(args, "platforms_file", "platforms.yaml")
+        )
     except (FileNotFoundError, KeyError) as e:
         print(f"Cannot load platform config for discovery: {e}")
         return

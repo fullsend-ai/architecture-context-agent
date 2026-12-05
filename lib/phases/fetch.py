@@ -17,4 +17,5 @@ async def run_fetch_phase(args) -> None:
         exclude=getattr(args, 'exclude', None),
         platform=getattr(args, 'platform', None),
         pull=getattr(args, 'pull', False),
+        platforms_file=getattr(args, 'platforms_file', 'platforms.yaml'),
     )
