@@ -77,11 +77,15 @@ List available architecture-context versions with symlink aliases and component 
 $ arch-query versions
 25 versions available:
 
-  rhoai-3.3         [current-ga]         (39 components)
-  rhoai-3.4         [future-ga, newest]  (45 components)
-  rhoai-3.4-ea.1    [latest-released]    (44 components)
+  rhoai-3.3                              (39 components)
+  rhoai-3.4                              (45 components)
+  rhoai-3.4-ea.1                         (44 components)
   rhoai.next                             (70 components) (default)
 ```
+
+Aliases (e.g. `rhoai-3.3 [current-ga]`) appear in this listing only when
+the architecture directory contains helper symlinks; none are shipped with
+the data repository anymore.
 
 ### list
 
@@ -324,7 +328,7 @@ parsed by column position.
 
 ### Version Resolution
 
-Versions are directories under `--base-dir` (default `./architecture/`). Symlinks are resolved to show aliases (e.g., `current-ga -> rhoai-3.3`). The default version is `rhoai.next`.
+Versions are directories under `--base-dir` (default `./architecture/`). Symlinks, when present in the data directory, are resolved to show aliases (the data repository no longer ships any). The default version is `rhoai.next`.
 
 ### Overlays
 
