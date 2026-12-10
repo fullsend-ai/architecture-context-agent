@@ -461,8 +461,11 @@ logs/{fetch.log,discover-components,generate-architecture,
       generate-platform-architecture,generate-diagrams,pipeline,strace}
 ```
 
-Version directories such as `current-ga`, `latest-released`, `newest` are
-symlinks maintained outside the pipeline.
+Version directories are named `rhoai-X.Y[-ea.N]`. The former helper
+symlinks (`current-ga`, `latest-released`, `newest`) were removed from the
+data repository: no consumer resolved them, and hand maintenance let GA
+cycles go unreflected. Consumers select the most recent corpus by version,
+with a bare `rhoai-X.Y` (GA) directory outranking its `-ea.N` siblings.
 
 ---
 
